@@ -17,8 +17,7 @@ import {
 } from '../../types/ai';
 import { firebaseApp } from '../firebase/app';
 
-export const HYBRID_CLOUD_MODEL_NAME = 'gemini-2.5-flash';
-
+export const HYBRID_CLOUD_MODEL_NAME = 'gemini-4-hydrogen';
 interface BrowserLanguageModelGlobal {
   availability?: (
     options?: LanguageModelCreateOptions
@@ -107,6 +106,9 @@ export function formatHybridAiErrorMessage(
   requestedMode: InferenceMode
 ): string {
   if (error instanceof AIError) {
+    const detail = error.message || '';
+    const detailLower = detail.toLowerCase();
+
     if (error.code === AIErrorCode.API_NOT_ENABLED) {
       if (requestedMode === InferenceMode.ONLY_ON_DEVICE) {
         return 'On-device AI is unavailable in this browser, and cloud fallback is blocked because cloud AI consent is off or unconfirmed.';
@@ -120,13 +122,46 @@ export function formatHybridAiErrorMessage(
       return 'This AI request configuration is unsupported in the current environment.';
     }
     if (error.code === AIErrorCode.FETCH_ERROR) {
-      return 'Network request to Firebase AI Logic failed. Check your connection or App Check configuration and retry.';
+      if (
+        detailLower.includes('app check') ||
+        detailLower.includes('401') ||
+        detailLower.includes('unauthenticated')
+      ) {
+        return 'Firebase App Check rejected the Cloud AI request (401). On a deployed site, add your hosting domain in Google reCAPTCHA Admin. In local dev, use http://localhost:3000 and register your App Check debug token in Firebase Console.';
+      }
+      if (
+        detailLower.includes('429') ||
+        detailLower.includes('resource_exhausted') ||
+        detailLower.includes('quota')
+      ) {
+        return 'Cloud AI quota or rate limit was reached temporarily. Please wait a moment and retry.';
+      }
+      if (
+        detailLower.includes('403') ||
+        detailLower.includes('permission_denied')
+      ) {
+        return 'Cloud AI request was denied (403). Verify Firebase AI Logic is enabled in Firebase Console and this site domain is allowed by your API key and reCAPTCHA settings.';
+      }
+      const compactStatusMatch = detail.match(/\[(\d{3}[^\]]*)\]/);
+      const statusHint = compactStatusMatch ? ` (${compactStatusMatch[1].trim()})` : '';
+      return `Network request to Firebase AI Logic failed${statusHint}. Check your connection or App Check configuration and retry.`;
     }
-    return error.message || 'Firebase AI request failed.';
+    if (
+      detailLower.includes('failed to fetch') ||
+      detailLower.includes('networkerror')
+    ) {
+      return 'Could not reach Firebase AI Logic from your browser (network fetch failed). Check your internet connection, disable any ad-blocker/shield blocking google.com/recaptcha or firebasevertexai.googleapis.com, and make sure your domain (reCAPTCHA Admin) or local debug token (Firebase App Check) is registered.';
+    }
+    return detail || 'Firebase AI request failed.';
   }
-  return error instanceof Error
-    ? error.message
-    : 'Unable to complete AI request right now.';
+  if (error instanceof Error) {
+    const lower = error.message.toLowerCase();
+    if (lower.includes('failed to fetch') || lower.includes('networkerror')) {
+      return 'Could not reach Firebase AI Logic from your browser (network fetch failed). Check your connection, ad-blockers/privacy shields, and App Check domain/debug token settings.';
+    }
+    return error.message;
+  }
+  return 'Unable to complete AI request right now.';
 }
 
 export function formatInferenceSourceLabel(source: InferenceSource): string {
@@ -179,6 +214,7 @@ export async function generateStructuredHybridJson<T>(options: {
     rawResponseText = result.response.text();
     actualSource = result.response.inferenceSource ?? InferenceSource.IN_CLOUD;
   } catch (error) {
+    console.warn('[Campus Signal] Hybrid AI request failed:', error);
     throw new Error(formatHybridAiErrorMessage(error, options.mode));
   }
 

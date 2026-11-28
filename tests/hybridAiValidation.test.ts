@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { InferenceMode } from 'firebase/ai';
+import { AIError, AIErrorCode, InferenceMode } from 'firebase/ai';
 import { Timestamp } from 'firebase/firestore';
 import { selectGroundedPromptCandidates } from '../src/services/ai/groundedDiscovery.ts';
+import { formatHybridAiErrorMessage } from '../src/services/ai/hybridAiClient.ts';
 import {
   extractJsonStringFromModelText,
   parseAndGroundDevelopmentSuggestions,
@@ -252,5 +253,38 @@ describe('Campus Signal Milestone 6 Hybrid AI Privacy, Schema & Grounding Rules'
     assert.equal(selected.length, 2);
     assert.equal(selected[0].id, 'open-1');
     assert.equal(selected.some((opp) => opp.id === 'draft-1'), false);
+  });
+
+  it('formats App Check 401, quota 429, and browser network fetch errors into actionable diagnostics', () => {
+    const appCheckErr = new AIError(
+      AIErrorCode.FETCH_ERROR,
+      'Error fetching from https://firebasevertexai.googleapis.com/v1beta/projects/campus-signal-c0d53/models/gemini-2.5-flash:generateContent: [401 ] Firebase App Check token is invalid.'
+    );
+    const appCheckMsg = formatHybridAiErrorMessage(
+      appCheckErr,
+      InferenceMode.PREFER_ON_DEVICE
+    );
+    assert.match(appCheckMsg, /App Check rejected/i);
+    assert.match(appCheckMsg, /reCAPTCHA Admin/i);
+
+    const quotaErr = new AIError(
+      AIErrorCode.FETCH_ERROR,
+      'Error fetching from https://firebasevertexai.googleapis.com/...: [429 Too Many Requests] RESOURCE_EXHAUSTED'
+    );
+    assert.match(
+      formatHybridAiErrorMessage(quotaErr, InferenceMode.PREFER_ON_DEVICE),
+      /quota/i
+    );
+
+    const browserFetchErr = new AIError(
+      AIErrorCode.ERROR,
+      'Error fetching from https://firebasevertexai.googleapis.com/v1beta/projects/campus-signal-c0d53/models/gemini-2.5-flash:generateContent: Failed to fetch'
+    );
+    const fetchMsg = formatHybridAiErrorMessage(
+      browserFetchErr,
+      InferenceMode.PREFER_ON_DEVICE
+    );
+    assert.match(fetchMsg, /network fetch failed/i);
+    assert.match(fetchMsg, /reCAPTCHA/i);
   });
 });

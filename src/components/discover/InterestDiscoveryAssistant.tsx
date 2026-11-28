@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertCircle, Compass, Cpu, Cloud, Sparkles } from 'lucide-react';
 import { runInterestDiscoveryAssistant } from '../../services/ai/groundedDiscovery';
 import { formatInferenceSourceLabel } from '../../services/ai/hybridAiClient';
@@ -13,18 +13,26 @@ interface InterestDiscoveryAssistantProps {
   isSignedIn: boolean;
   cloudAiConsent: boolean;
   selectedInterests: readonly string[];
+  initialPrompt?: string;
 }
 
 export function InterestDiscoveryAssistant({
   isSignedIn,
   cloudAiConsent,
   selectedInterests,
+  initialPrompt = '',
 }: InterestDiscoveryAssistantProps) {
-  const [promptText, setPromptText] = useState('');
+  const [promptText, setPromptText] = useState(initialPrompt);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [envelope, setEnvelope] =
     useState<AiResponseEnvelope<InterestDiscoveryResult> | null>(null);
+
+  useEffect(() => {
+    if (initialPrompt.trim().length > 0) {
+      setPromptText(initialPrompt);
+    }
+  }, [initialPrompt]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();

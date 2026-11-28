@@ -14,6 +14,7 @@ import { DeviceModelAvailabilityStatus } from '../types/ai';
 import { StudentReflectionRecord } from '../types/participation';
 
 interface DiscoverLocationState {
+  prefillPrompt?: string;
   prefillReflectionTitle?: string;
   prefillReflectionText?: string;
 }
@@ -115,6 +116,7 @@ export function DiscoverPage() {
           isSignedIn={isSignedIn}
           cloudAiConsent={cloudAiConsent}
           selectedInterests={selectedInterests}
+          initialPrompt={locationState?.prefillPrompt ?? ''}
         />
 
         <ReflectionAssistant

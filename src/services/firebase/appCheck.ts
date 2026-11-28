@@ -82,7 +82,15 @@ export function initializeCampusSignalAppCheck(
   }
 
   // Development branch only: never executed in production builds
-  const debugToken = (import.meta.env.VITE_APP_CHECK_DEBUG_TOKEN || '').trim();
+  const rawDebugToken = (import.meta.env.VITE_APP_CHECK_DEBUG_TOKEN || '').trim();
+  const normalizedLower = rawDebugToken.toLowerCase();
+  const isSentinelPlaceholder =
+    normalizedLower === '' ||
+    normalizedLower === 'true' ||
+    normalizedLower === 'false' ||
+    normalizedLower === 'null' ||
+    normalizedLower === 'undefined';
+  const debugToken = isSentinelPlaceholder ? '' : rawDebugToken;
 
   if (!siteKey && !debugToken) {
     const devSiteKeyMessage =
@@ -95,22 +103,21 @@ export function initializeCampusSignalAppCheck(
     };
   }
 
-  // When VITE_APP_CHECK_DEBUG_TOKEN is unset in local development, setting
-  // FIREBASE_APPCHECK_DEBUG_TOKEN = true instructs the Firebase App Check SDK
+  // When VITE_APP_CHECK_DEBUG_TOKEN is unset (or set to "true") in local development,
+  // setting FIREBASE_APPCHECK_DEBUG_TOKEN = true instructs the Firebase App Check SDK
   // to generate a debug token in the browser console for registration in Firebase Console.
   self.FIREBASE_APPCHECK_DEBUG_TOKEN = debugToken || true;
 
   try {
-    const provider =
-      !debugToken && siteKey
-        ? new ReCaptchaV3Provider(siteKey)
-        : new CustomProvider({
-            getToken: async () => {
-              throw new Error(
-                'Development App Check relies on FIREBASE_APPCHECK_DEBUG_TOKEN.'
-              );
-            },
-          });
+    const provider = siteKey
+      ? new ReCaptchaV3Provider(siteKey)
+      : new CustomProvider({
+          getToken: async () => {
+            throw new Error(
+              'Development App Check relies on FIREBASE_APPCHECK_DEBUG_TOKEN.'
+            );
+          },
+        });
 
     const appCheck = initializeAppCheck(app, {
       provider,
