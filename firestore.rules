@@ -1,0 +1,541 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(uid) { return isSignedIn() && request.auth.uid == uid; }
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function isOrganiser() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/organisers/$(request.auth.uid))
+        && get(/databases/$(database)/documents/organisers/$(request.auth.uid)).data.status == 'active';
+    }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isNonEmptyString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+    function isValidCategory(cat) {
+      return cat in [
+        'software-digital', 'hardware-engineering', 'civic-policy',
+        'research-inquiry', 'design-storytelling', 'campus-ventures',
+        'sports-physical', 'other'
+      ];
+    }
+
+    function isValidInterestItemAt(interests, idx) {
+      return interests.size() <= idx || isNonEmptyString(interests[idx], 1, 60);
+    }
+
+    function isValidInterestSliceA(interests) {
+      return isValidInterestItemAt(interests, 0)
+        && isValidInterestItemAt(interests, 1)
+        && isValidInterestItemAt(interests, 2)
+        && isValidInterestItemAt(interests, 3)
+        && isValidInterestItemAt(interests, 4)
+        && isValidInterestItemAt(interests, 5)
+        && isValidInterestItemAt(interests, 6)
+        && isValidInterestItemAt(interests, 7)
+        && isValidInterestItemAt(interests, 8)
+        && isValidInterestItemAt(interests, 9);
+    }
+
+    function isValidInterestSliceB(interests) {
+      return isValidInterestItemAt(interests, 10)
+        && isValidInterestItemAt(interests, 11)
+        && isValidInterestItemAt(interests, 12)
+        && isValidInterestItemAt(interests, 13)
+        && isValidInterestItemAt(interests, 14)
+        && isValidInterestItemAt(interests, 15)
+        && isValidInterestItemAt(interests, 16)
+        && isValidInterestItemAt(interests, 17)
+        && isValidInterestItemAt(interests, 18)
+        && isValidInterestItemAt(interests, 19);
+    }
+
+    function isValidInterestsList(interests) {
+      return interests is list
+        && interests.size() <= 20
+        && isValidInterestSliceA(interests)
+        && isValidInterestSliceB(interests);
+    }
+
+    // ─── Schema Validation Helpers ─────────────────────────────────────────
+    function isValidUserDoc(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'selectedInterests', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'selectedInterests', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isNonEmptyString(data.displayName, 1, 80)
+        && isValidInterestsList(data.selectedInterests)
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPrivateProfile(data) {
+      return data.keys().hasAll(['email', 'cloudAiConsent', 'notificationPrefs', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'faculty', 'department', 'level', 'cloudAiConsent', 'notificationPrefs', 'updatedAt'])
+        && isNonEmptyString(data.email, 3, 254)
+        && data.cloudAiConsent is bool
+        && data.notificationPrefs is map
+        && data.notificationPrefs.keys().hasAll(['inApp', 'email'])
+        && data.notificationPrefs.keys().hasOnly(['inApp', 'email'])
+        && data.notificationPrefs.inApp is bool
+        && data.notificationPrefs.email is bool
+        && isOptionalString(data, 'faculty', 120)
+        && isOptionalString(data, 'department', 120)
+        && isOptionalString(data, 'level', 40)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSavedOpportunity(data, opportunityId) {
+      return data.keys().hasAll(['opportunityId', 'savedAt'])
+        && data.keys().hasOnly(['opportunityId', 'savedAt'])
+        && data.opportunityId == opportunityId
+        && data.savedAt == request.time;
+    }
+
+    function isValidInterestedOpportunity(data, opportunityId) {
+      return data.keys().hasAll(['opportunityId', 'markedAt'])
+        && data.keys().hasOnly(['opportunityId', 'markedAt'])
+        && data.opportunityId == opportunityId
+        && data.markedAt == request.time;
+    }
+
+    function isValidParticipationRecord(data) {
+      return data.keys().hasAll(['targetType', 'targetId', 'targetTitle', 'selfReported', 'completedAt', 'updatedAt'])
+        && data.keys().hasOnly(['targetType', 'targetId', 'targetTitle', 'selfReported', 'notes', 'completedAt', 'updatedAt'])
+        && data.targetType in ['opportunity', 'experience']
+        && isValidId(data.targetId)
+        && isNonEmptyString(data.targetTitle, 1, 160)
+        && data.selfReported == true
+        && isOptionalString(data, 'notes', 500)
+        && data.completedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidReflection(data) {
+      return data.keys().hasAll(['title', 'content', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'content', 'relatedRecordId', 'createdAt', 'updatedAt'])
+        && isNonEmptyString(data.title, 1, 160)
+        && isNonEmptyString(data.content, 1, 5000)
+        && (!('relatedRecordId' in data) || data.relatedRecordId == null || isValidId(data.relatedRecordId))
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidNotificationLink(path) {
+      return path is string
+        && path.size() >= 1
+        && path.size() <= 200
+        && path.matches('^/$|^/(opportunities|workspace|discover|fields|profile|organiser|admin)(/.*|\\?.*|#.*)?$')
+        && !path.matches('.*://.*');
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['type', 'title', 'body', 'read', 'createdAt'])
+        && data.keys().hasOnly(['type', 'title', 'body', 'read', 'linkPath', 'targetType', 'targetId', 'createdAt'])
+        && data.type in ['deadline', 'interest_match', 'opportunity_change', 'submission_decision', 'experience_update']
+        && isNonEmptyString(data.title, 1, 160)
+        && isNonEmptyString(data.body, 1, 1000)
+        && data.read is bool
+        && (!('linkPath' in data) || data.linkPath == null || isValidNotificationLink(data.linkPath))
+        && (!('targetType' in data) || data.targetType == null || data.targetType in ['opportunity', 'experience', 'organisation', 'workspace'])
+        && (!('targetId' in data) || data.targetId == null || isValidId(data.targetId))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidOrganiserMarker(data, userId) {
+      return data.keys().hasAll(['uid', 'status', 'grantedBy', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'status', 'grantedBy', 'grantedAt'])
+        && data.uid == userId
+        && data.status in ['active', 'suspended']
+        && isValidId(data.grantedBy)
+        && data.grantedAt is timestamp;
+    }
+
+    function isValidOrganisation(data) {
+      return data.keys().hasAll(['name', 'description', 'ownerUid', 'verificationStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'description', 'ownerUid', 'verificationStatus', 'verifiedAt', 'verifiedBy', 'createdAt', 'updatedAt'])
+        && isNonEmptyString(data.name, 2, 120)
+        && isNonEmptyString(data.description, 1, 2000)
+        && isValidId(data.ownerUid)
+        && data.verificationStatus in ['unverified', 'verified']
+        && (!('verifiedAt' in data) || data.verifiedAt == null || data.verifiedAt is timestamp)
+        && (!('verifiedBy' in data) || data.verifiedBy == null || isValidId(data.verifiedBy))
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidOpportunity(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'organiserId', 'organiserOwnerUid', 'organiserName',
+          'verificationStatus', 'category', 'type', 'format', 'eligibility',
+          'location', 'registrationUrl', 'status', 'publicationStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'organiserId', 'organiserOwnerUid', 'organiserName',
+          'verificationStatus', 'category', 'type', 'format', 'eligibility',
+          'location', 'deadline', 'eventDate', 'cost', 'registrationUrl',
+          'status', 'publicationStatus', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.title, 3, 160)
+        && isNonEmptyString(data.description, 10, 5000)
+        && isValidId(data.organiserId)
+        && isValidId(data.organiserOwnerUid)
+        && isNonEmptyString(data.organiserName, 2, 120)
+        && data.verificationStatus in ['unverified', 'verified']
+        && isValidCategory(data.category)
+        && isNonEmptyString(data.type, 2, 60)
+        && data.format in ['in-person', 'hybrid', 'online']
+        && isNonEmptyString(data.eligibility, 2, 300)
+        && isNonEmptyString(data.location, 2, 200)
+        && (!('deadline' in data) || data.deadline == null || data.deadline is timestamp)
+        && (!('eventDate' in data) || data.eventDate == null || data.eventDate is timestamp)
+        && isOptionalString(data, 'cost', 100)
+        && isNonEmptyString(data.registrationUrl, 8, 500)
+        && data.registrationUrl.matches('^https://.*')
+        && data.status in ['open', 'upcoming', 'closed', 'expired']
+        && data.publicationStatus in ['draft', 'published', 'archived']
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidExperience(data) {
+      return data.keys().hasAll(['authorUid', 'title', 'description', 'category', 'reviewStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['authorUid', 'title', 'description', 'category', 'reviewStatus', 'reviewedBy', 'reviewedAt', 'reviewNote', 'createdAt', 'updatedAt'])
+        && isValidId(data.authorUid)
+        && isNonEmptyString(data.title, 3, 160)
+        && isNonEmptyString(data.description, 10, 4000)
+        && isValidCategory(data.category)
+        && data.reviewStatus in ['pending', 'approved', 'rejected', 'changes_requested']
+        && (!('reviewedBy' in data) || data.reviewedBy == null || isValidId(data.reviewedBy))
+        && (!('reviewedAt' in data) || data.reviewedAt == null || data.reviewedAt is timestamp)
+        && (!('reviewNote' in data) || data.reviewNote == null || (data.reviewNote is string && data.reviewNote.size() <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['reporterUid', 'targetType', 'targetId', 'reason', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['reporterUid', 'targetType', 'targetId', 'reason', 'status', 'reviewedBy', 'resolutionNote', 'createdAt', 'updatedAt'])
+        && isValidId(data.reporterUid)
+        && data.targetType in ['opportunity', 'experience', 'organisation']
+        && isValidId(data.targetId)
+        && isNonEmptyString(data.reason, 5, 1000)
+        && data.status in ['open', 'reviewed', 'resolved']
+        && (!('reviewedBy' in data) || data.reviewedBy == null || isValidId(data.reviewedBy))
+        && (!('resolutionNote' in data) || data.resolutionNote == null || (data.resolutionNote is string && data.resolutionNote.size() <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAdminAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['actorUid', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt'])
+        && isValidId(data.actorUid)
+        && data.action in [
+          'experience_moderated',
+          'organisation_verified',
+          'organisation_unverified',
+          'organiser_granted',
+          'organiser_suspended',
+          'opportunity_moderated',
+          'report_updated',
+          'report_deleted'
+        ]
+        && data.targetCollection in ['experiences', 'organisations', 'organisers', 'opportunities', 'reports']
+        && isValidId(data.targetId)
+        && isNonEmptyString(data.summary, 3, 300)
+        && data.createdAt == request.time;
+    }
+
+    function isValidAuditTargetMutation(data) {
+      return (data.action == 'experience_moderated'
+          && data.targetCollection == 'experiences'
+          && existsAfter(/databases/$(database)/documents/experiences/$(data.targetId))
+          && getAfter(/databases/$(database)/documents/experiences/$(data.targetId)).data.reviewedBy == request.auth.uid
+          && getAfter(/databases/$(database)/documents/experiences/$(data.targetId)).data.updatedAt == request.time)
+        || (data.action in ['organisation_verified', 'organisation_unverified']
+          && data.targetCollection == 'organisations'
+          && existsAfter(/databases/$(database)/documents/organisations/$(data.targetId))
+          && getAfter(/databases/$(database)/documents/organisations/$(data.targetId)).data.updatedAt == request.time)
+        || (data.action in ['organiser_granted', 'organiser_suspended']
+          && data.targetCollection == 'organisers'
+          && existsAfter(/databases/$(database)/documents/organisers/$(data.targetId))
+          && getAfter(/databases/$(database)/documents/organisers/$(data.targetId)).data.grantedBy == request.auth.uid
+          && getAfter(/databases/$(database)/documents/organisers/$(data.targetId)).data.grantedAt == request.time)
+        || (data.action == 'opportunity_moderated'
+          && data.targetCollection == 'opportunities'
+          && existsAfter(/databases/$(database)/documents/opportunities/$(data.targetId))
+          && getAfter(/databases/$(database)/documents/opportunities/$(data.targetId)).data.updatedAt == request.time)
+        || (data.action == 'report_updated'
+          && data.targetCollection == 'reports'
+          && existsAfter(/databases/$(database)/documents/reports/$(data.targetId))
+          && getAfter(/databases/$(database)/documents/reports/$(data.targetId)).data.reviewedBy == request.auth.uid
+          && getAfter(/databases/$(database)/documents/reports/$(data.targetId)).data.updatedAt == request.time)
+        || (data.action == 'report_deleted'
+          && data.targetCollection == 'reports'
+          && exists(/databases/$(database)/documents/reports/$(data.targetId))
+          && !existsAfter(/databases/$(database)/documents/reports/$(data.targetId)));
+    }
+
+    // ─── Collection Rules ──────────────────────────────────────────────────
+    match /test/connection {
+      allow get: if true;
+      allow list, create, update, delete: if false;
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list, create, update, delete: if false;
+    }
+
+    match /organisers/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isAdmin()
+        && isValidOrganiserMarker(incoming(), userId)
+        && incoming().grantedBy == request.auth.uid
+        && incoming().grantedAt == request.time;
+      allow update: if isValidId(userId) && isAdmin()
+        && isValidOrganiserMarker(incoming(), userId)
+        && incoming().grantedBy == request.auth.uid
+        && incoming().grantedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'grantedBy', 'grantedAt']);
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidUserDoc(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId)
+        && isValidUserDoc(incoming(), userId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'selectedInterests', 'updatedAt']);
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && docId == 'profile' && isOwner(userId);
+        allow list: if false;
+        allow create, update: if isValidId(userId) && docId == 'profile' && isOwner(userId)
+          && isValidPrivateProfile(incoming());
+        allow delete: if isValidId(userId) && docId == 'profile' && isOwner(userId);
+      }
+
+      match /savedOpportunities/{opportunityId} {
+        allow get: if isValidId(userId) && isValidId(opportunityId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(opportunityId) && isOwner(userId)
+          && isValidSavedOpportunity(incoming(), opportunityId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(opportunityId) && isOwner(userId);
+      }
+
+      match /interestedOpportunities/{opportunityId} {
+        allow get: if isValidId(userId) && isValidId(opportunityId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(opportunityId) && isOwner(userId)
+          && isValidInterestedOpportunity(incoming(), opportunityId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(opportunityId) && isOwner(userId);
+      }
+
+      match /participationRecords/{recordId} {
+        allow get: if isValidId(userId) && isValidId(recordId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(recordId) && isOwner(userId)
+          && isValidParticipationRecord(incoming())
+          && incoming().completedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(recordId) && isOwner(userId)
+          && isValidParticipationRecord(incoming())
+          && incoming().completedAt == existing().completedAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['targetTitle', 'notes', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(recordId) && isOwner(userId);
+      }
+
+      match /reflections/{reflectionId} {
+        allow get: if isValidId(userId) && isValidId(reflectionId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(reflectionId) && isOwner(userId)
+          && isValidReflection(incoming())
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(userId) && isValidId(reflectionId) && isOwner(userId)
+          && isValidReflection(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'relatedRecordId', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(reflectionId) && isOwner(userId);
+      }
+
+      match /notifications/{notificationId} {
+        allow get: if isValidId(userId) && isValidId(notificationId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow update: if isValidId(userId) && isValidId(notificationId) && isOwner(userId)
+          && isValidNotification(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+        allow create: if false;
+        allow delete: if isValidId(userId) && isValidId(notificationId) && isOwner(userId);
+      }
+    }
+
+    match /organisations/{orgId} {
+      allow get: if isValidId(orgId) && (
+        isAdmin()
+        || (isOrganiser() && (
+          (resource == null && orgId == request.auth.uid)
+          || (resource != null && existing().ownerUid == request.auth.uid)
+        ))
+      );
+      allow list: if isAdmin()
+        || (isOrganiser() && existing().ownerUid == request.auth.uid);
+      allow create: if isValidId(orgId) && isOrganiser()
+        && orgId == request.auth.uid
+        && isValidOrganisation(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().verificationStatus == 'unverified'
+        && (!('verifiedAt' in incoming()) || incoming().verifiedAt == null)
+        && (!('verifiedBy' in incoming()) || incoming().verifiedBy == null)
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(orgId) && isSignedIn()
+        && isValidOrganisation(incoming())
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isOrganiser()
+            && existing().ownerUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['description', 'updatedAt']))
+          || (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['verificationStatus', 'verifiedAt', 'verifiedBy', 'updatedAt'])
+            && (
+              (incoming().verificationStatus == 'verified'
+                && incoming().verifiedBy == request.auth.uid
+                && incoming().verifiedAt == request.time)
+              || (incoming().verificationStatus == 'unverified'
+                && (!('verifiedBy' in incoming()) || incoming().verifiedBy == null)
+                && (!('verifiedAt' in incoming()) || incoming().verifiedAt == null))
+            ))
+        );
+      allow delete: if isValidId(orgId) && isAdmin();
+    }
+
+    match /opportunities/{opportunityId} {
+      allow get: if isValidId(opportunityId) && resource != null && (
+        existing().publicationStatus == 'published'
+        || isAdmin()
+        || (isOrganiser() && existing().organiserOwnerUid == request.auth.uid)
+      );
+      allow list: if existing().publicationStatus == 'published'
+        || isAdmin()
+        || (isOrganiser() && existing().organiserOwnerUid == request.auth.uid);
+      allow create: if isValidId(opportunityId) && isOrganiser()
+        && isValidOpportunity(incoming())
+        && incoming().organiserOwnerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/organisations/$(incoming().organiserId))
+        && get(/databases/$(database)/documents/organisations/$(incoming().organiserId)).data.ownerUid == request.auth.uid
+        && incoming().organiserName == get(/databases/$(database)/documents/organisations/$(incoming().organiserId)).data.name
+        && incoming().verificationStatus == get(/databases/$(database)/documents/organisations/$(incoming().organiserId)).data.verificationStatus;
+      allow update: if isValidId(opportunityId) && isSignedIn()
+        && isValidOpportunity(incoming())
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isOrganiser()
+            && existing().organiserOwnerUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'category', 'type', 'format', 'eligibility',
+              'location', 'deadline', 'eventDate', 'cost', 'registrationUrl',
+              'status', 'publicationStatus', 'updatedAt'
+            ]))
+          || (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['publicationStatus', 'verificationStatus', 'organiserName', 'updatedAt']))
+        );
+      allow delete: if isValidId(opportunityId) && (
+        isAdmin()
+        || (isOrganiser() && existing().organiserOwnerUid == request.auth.uid)
+      );
+    }
+
+    match /experiences/{experienceId} {
+      allow get: if isValidId(experienceId) && resource != null && (
+        existing().reviewStatus == 'approved'
+        || isAdmin()
+        || (isSignedIn() && existing().authorUid == request.auth.uid)
+      );
+      allow list: if existing().reviewStatus == 'approved'
+        || isAdmin()
+        || (isSignedIn() && existing().authorUid == request.auth.uid);
+      allow create: if isValidId(experienceId) && isSignedIn()
+        && isValidExperience(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().reviewStatus == 'pending'
+        && (!('reviewedBy' in incoming()) || incoming().reviewedBy == null)
+        && (!('reviewedAt' in incoming()) || incoming().reviewedAt == null)
+        && (!('reviewNote' in incoming()) || incoming().reviewNote == null)
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(experienceId) && isSignedIn()
+        && isValidExperience(incoming())
+        && incoming().createdAt == existing().createdAt
+        && (
+          (existing().authorUid == request.auth.uid
+            && (
+              (existing().reviewStatus == 'pending'
+                && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'updatedAt']))
+              || (existing().reviewStatus == 'changes_requested'
+                && incoming().reviewStatus in ['changes_requested', 'pending']
+                && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'reviewStatus', 'updatedAt']))
+            ))
+          || (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['reviewStatus', 'reviewedBy', 'reviewedAt', 'reviewNote', 'updatedAt'])
+            && incoming().reviewStatus in ['approved', 'rejected', 'changes_requested']
+            && incoming().reviewedBy == request.auth.uid
+            && incoming().reviewedAt == request.time)
+        );
+      allow delete: if isValidId(experienceId) && (
+        isAdmin()
+        || (isSignedIn() && existing().authorUid == request.auth.uid && existing().reviewStatus != 'approved')
+      );
+    }
+
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(reportId) && isSignedIn()
+        && isValidReport(incoming())
+        && incoming().reporterUid == request.auth.uid
+        && incoming().status == 'open'
+        && (!('reviewedBy' in incoming()) || incoming().reviewedBy == null)
+        && (!('resolutionNote' in incoming()) || incoming().resolutionNote == null)
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(reportId) && isAdmin()
+        && isValidReport(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedBy', 'resolutionNote', 'updatedAt'])
+        && incoming().reviewedBy == request.auth.uid;
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    match /adminAuditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin()
+        && isValidAdminAuditLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && isValidAuditTargetMutation(incoming());
+      allow update, delete: if false;
+    }
+  }
+}

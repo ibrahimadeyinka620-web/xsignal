@@ -1,0 +1,6 @@
+{
+  "name": "Campus Signal",
+  "description": "Student discovery and development platform for Obafemi Awolowo University (OAU), helping students explore fields, discover real opportunities, and reflect on experiences.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

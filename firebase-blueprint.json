@@ -1,0 +1,661 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Non-PII student account anchor and interest preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "selectedInterests": {
+          "type": "array",
+          "description": "Bounded list of selected starting interest categories or topics (max 20)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "selectedInterests", "createdAt", "updatedAt"]
+    },
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "PII-isolated private student profile, AI consent, and notification preferences.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "faculty": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "level": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "cloudAiConsent": {
+          "type": "boolean"
+        },
+        "notificationPrefs": {
+          "type": "object",
+          "description": "Student notification channel settings (inApp and email booleans)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "cloudAiConsent", "notificationPrefs", "updatedAt"]
+    },
+    "SavedOpportunity": {
+      "title": "SavedOpportunity",
+      "description": "Student bookmark referencing a public opportunity.",
+      "type": "object",
+      "properties": {
+        "opportunityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "savedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["opportunityId", "savedAt"]
+    },
+    "InterestedOpportunity": {
+      "title": "InterestedOpportunity",
+      "description": "Private student interest marker referencing a public opportunity.",
+      "type": "object",
+      "properties": {
+        "opportunityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "markedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["opportunityId", "markedAt"]
+    },
+    "ParticipationRecord": {
+      "title": "ParticipationRecord",
+      "description": "Self-reported completed opportunity or experience record.",
+      "type": "object",
+      "properties": {
+        "targetType": {
+          "type": "string",
+          "enum": ["opportunity", "experience"]
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "selfReported": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["targetType", "targetId", "targetTitle", "selfReported", "completedAt", "updatedAt"]
+    },
+    "StudentReflection": {
+      "title": "StudentReflection",
+      "description": "Strictly private student reflection entry.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5000
+        },
+        "relatedRecordId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "content", "createdAt", "updatedAt"]
+    },
+    "StudentNotification": {
+      "title": "StudentNotification",
+      "description": "In-app notification delivered to a student.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["deadline", "interest_match", "opportunity_change", "submission_decision", "experience_update"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "linkPath": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^/$|^/[^/].*"
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["opportunity", "experience", "organisation", "workspace"]
+        },
+        "targetId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["type", "title", "body", "read", "createdAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Console or backend-assigned administrator privilege marker.",
+      "type": "object",
+      "properties": {
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": ["grantedAt"]
+    },
+    "OrganiserMarker": {
+      "title": "OrganiserMarker",
+      "description": "Administrator-assigned organiser capability marker.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended"]
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "status", "grantedBy", "grantedAt"]
+    },
+    "Organisation": {
+      "title": "Organisation",
+      "description": "Organisation entity separating publishing ownership from verification status.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["unverified", "verified"]
+        },
+        "verifiedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "verifiedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "description", "ownerUid", "verificationStatus", "createdAt", "updatedAt"]
+    },
+    "Opportunity": {
+      "title": "Opportunity",
+      "description": "Public or draft opportunity listing owned by an organisation.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 5000
+        },
+        "organiserId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "organiserOwnerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "organiserName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["unverified", "verified"]
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "software-digital",
+            "hardware-engineering",
+            "civic-policy",
+            "research-inquiry",
+            "design-storytelling",
+            "campus-ventures",
+            "sports-physical",
+            "other"
+          ]
+        },
+        "type": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "format": {
+          "type": "string",
+          "enum": ["in-person", "hybrid", "online"]
+        },
+        "eligibility": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "deadline": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "eventDate": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "cost": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "registrationUrl": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 500,
+          "pattern": "^https://.*"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "upcoming", "closed", "expired"]
+        },
+        "publicationStatus": {
+          "type": "string",
+          "enum": ["draft", "published", "archived"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "organiserId",
+        "organiserOwnerUid",
+        "organiserName",
+        "verificationStatus",
+        "category",
+        "type",
+        "format",
+        "eligibility",
+        "location",
+        "registrationUrl",
+        "status",
+        "publicationStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExperienceSubmission": {
+      "title": "ExperienceSubmission",
+      "description": "Student-created experience submission requiring administrator approval.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 4000
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "software-digital",
+            "hardware-engineering",
+            "civic-policy",
+            "research-inquiry",
+            "design-storytelling",
+            "campus-ventures",
+            "sports-physical",
+            "other"
+          ]
+        },
+        "reviewStatus": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected", "changes_requested"]
+        },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reviewNote": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorUid", "title", "description", "category", "reviewStatus", "createdAt", "updatedAt"]
+    },
+    "ContentReport": {
+      "title": "ContentReport",
+      "description": "Moderation report submitted by a signed-in user for administrator review.",
+      "type": "object",
+      "properties": {
+        "reporterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["opportunity", "experience", "organisation"]
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "reviewed", "resolved"]
+        },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resolutionNote": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["reporterUid", "targetType", "targetId", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Append-only audit record for administrative moderation and role-management actions.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "experience_moderated",
+            "organisation_verified",
+            "organisation_unverified",
+            "organiser_granted",
+            "organiser_suspended",
+            "opportunity_moderated",
+            "report_updated",
+            "report_deleted"
+          ]
+        },
+        "targetCollection": {
+          "type": "string",
+          "enum": ["experiences", "organisations", "organisers", "opportunities", "reports"]
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["actorUid", "action", "targetCollection", "targetId", "summary", "createdAt"]
+    },
+    "ConnectivityProbe": {
+      "title": "ConnectivityProbe",
+      "description": "Read-only diagnostic path used by startup testConnection().",
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Non-PII student account anchor."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "PII-isolated student private profile and consent settings (docId = profile)."
+    },
+    "/users/{userId}/savedOpportunities/{opportunityId}": {
+      "schema": { "$ref": "#/entities/SavedOpportunity" },
+      "description": "Student-owned opportunity bookmarks."
+    },
+    "/users/{userId}/interestedOpportunities/{opportunityId}": {
+      "schema": { "$ref": "#/entities/InterestedOpportunity" },
+      "description": "Private student-owned opportunity interest markers."
+    },
+    "/users/{userId}/participationRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/ParticipationRecord" },
+      "description": "Self-reported completed participation records."
+    },
+    "/users/{userId}/reflections/{reflectionId}": {
+      "schema": { "$ref": "#/entities/StudentReflection" },
+      "description": "Strictly private student reflections."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/StudentNotification" },
+      "description": "In-app notifications owned by the student."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Console/backend-managed administrator privilege marker."
+    },
+    "/organisers/{userId}": {
+      "schema": { "$ref": "#/entities/OrganiserMarker" },
+      "description": "Administrator-managed organiser privilege marker."
+    },
+    "/organisations/{orgId}": {
+      "schema": { "$ref": "#/entities/Organisation" },
+      "description": "Organisation profiles with separate verification status."
+    },
+    "/opportunities/{opportunityId}": {
+      "schema": { "$ref": "#/entities/Opportunity" },
+      "description": "Opportunity listings managed by owning organisers and moderated by admins."
+    },
+    "/experiences/{experienceId}": {
+      "schema": { "$ref": "#/entities/ExperienceSubmission" },
+      "description": "Student-created experience submissions requiring admin review."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ContentReport" },
+      "description": "Content reports submitted by signed-in users for admin moderation."
+    },
+    "/adminAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Append-only administrative audit logs restricted exclusively to administrators."
+    },
+    "/test/connection": {
+      "schema": { "$ref": "#/entities/ConnectivityProbe" },
+      "description": "Read-only connectivity probe path."
+    }
+  }
+}
