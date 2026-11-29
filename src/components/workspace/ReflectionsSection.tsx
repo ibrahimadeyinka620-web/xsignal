@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Edit3, Lock, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '../../config/navigation';
+import { formatFirestoreQueryErrorMessage } from '../../services/firebase/opportunities';
 import { formatWatDateTime } from '../../services/firebase/opportunityValidation';
 import {
   REFLECTION_CONTENT_MAX_LENGTH,
@@ -46,6 +47,7 @@ export function ReflectionsSection({
   const [editError, setEditError] = useState<string | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const recordTitleMap = new Map(
     participationRecords.map((record) => [record.id, record.targetTitle])
@@ -71,9 +73,10 @@ export function ReflectionsSection({
       setShowCreateForm(false);
     } catch (error) {
       setFormError(
-        error instanceof Error
-          ? error.message
-          : 'Could not save your private reflection.'
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Could not save your private reflection.'
+        )
       );
     } finally {
       setIsCreating(false);
@@ -108,9 +111,10 @@ export function ReflectionsSection({
       setEditingId(null);
     } catch (error) {
       setEditError(
-        error instanceof Error
-          ? error.message
-          : 'Could not update your private reflection.'
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Could not update your private reflection.'
+        )
       );
     } finally {
       setIsUpdating(false);
@@ -119,8 +123,16 @@ export function ReflectionsSection({
 
   const handleDelete = async (reflectionId: string) => {
     setDeletingId(reflectionId);
+    setActionError(null);
     try {
       await onDeleteReflection(reflectionId);
+    } catch (error) {
+      setActionError(
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Could not delete your private reflection.'
+        )
+      );
     } finally {
       setDeletingId(null);
     }
@@ -242,6 +254,12 @@ export function ReflectionsSection({
             {isCreating ? 'Saving privately...' : 'Save private reflection'}
           </button>
         </form>
+      )}
+
+      {actionError && (
+        <p role="alert" className="mt-4 text-xs font-medium text-[#B45309]">
+          {actionError}
+        </p>
       )}
 
       {reflections.length === 0 ? (

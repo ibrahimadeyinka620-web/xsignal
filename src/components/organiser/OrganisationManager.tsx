@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { AlertCircle, Building2, CheckCircle2, Info, RefreshCw } from 'lucide-react';
 import { OrganisationVerificationIndicator } from '../opportunities/OpportunityMeta';
+import { formatFirestoreQueryErrorMessage } from '../../services/firebase/opportunities';
 import {
   createActiveOrganiserOrganisation,
   updateOrganisationDescription,
@@ -72,9 +73,10 @@ export function OrganisationManager({
       await onOrganisationChanged();
     } catch (error) {
       setSubmitError(
-        error instanceof Error
-          ? error.message
-          : 'Could not create organisation profile.'
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Could not create organisation profile.'
+        )
       );
     } finally {
       setIsSubmitting(false);
@@ -104,9 +106,10 @@ export function OrganisationManager({
       await onOrganisationChanged();
     } catch (error) {
       setSubmitError(
-        error instanceof Error
-          ? error.message
-          : 'Could not update organisation description.'
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Could not update organisation description.'
+        )
       );
     } finally {
       setIsSubmitting(false);

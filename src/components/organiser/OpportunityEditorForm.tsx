@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 import { STARTING_FIELDS } from '../../config/fields';
 import {
   createOrganiserOpportunity,
+  formatFirestoreQueryErrorMessage,
   updateOrganiserOpportunity,
 } from '../../services/firebase/opportunities';
 import {
@@ -139,9 +140,10 @@ export function OpportunityEditorForm({
       }
     } catch (error) {
       setSubmitError(
-        error instanceof Error
-          ? error.message
-          : 'Unable to save this opportunity.'
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Unable to save this opportunity.'
+        )
       );
     } finally {
       setIsSubmitting(false);

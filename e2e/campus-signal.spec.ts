@@ -123,13 +123,22 @@ test.describe('Campus Signal Public Discovery, A11y & Route Protection', () => {
     ).toBeVisible();
   });
 
-  test('enforces guest ONLY_ON_DEVICE Hybrid AI boundary on /discover', async ({
+  test('enforces guest ONLY_ON_DEVICE Hybrid AI boundary and Home prompt handoff on /discover', async ({
     page,
   }) => {
-    await page.goto('/discover');
+    await page.goto('/');
+    const starterPrompt = page.getByRole('button', {
+      name: /I enjoy both campus journalism and data projects/i,
+    });
+    await starterPrompt.click();
+
+    await expect(page).toHaveURL(/\/discover/);
     await expect(
       page.getByRole('heading', { name: /Hybrid AI Discovery & Reflection/i })
     ).toBeVisible();
+    await expect(
+      page.getByLabel(/What are you curious to explore\?/i)
+    ).toHaveValue(/campus journalism and data projects/i);
     await expect(page.getByText(/ONLY_ON_DEVICE/i)).toBeVisible();
     await expect(
       page.getByText(/strictly on-device only \(cloud AI disabled\)/i)

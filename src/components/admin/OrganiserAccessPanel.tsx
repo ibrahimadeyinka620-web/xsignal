@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react';
 import { ShieldOff, UserCheck, UserPlus } from 'lucide-react';
 import { grantOrSuspendOrganiser } from '../../services/firebase/admin';
 import { validateOrganiserRoleGrantInput } from '../../services/firebase/notificationAndReportValidation';
+import { formatFirestoreQueryErrorMessage } from '../../services/firebase/opportunities';
 import { formatWatDateTime } from '../../services/firebase/opportunityValidation';
 import { OrganiserMarkerRecord } from '../../types/notification';
 
@@ -45,9 +46,10 @@ export function OrganiserAccessPanel({
       await onUpdated(`Granted active organiser access to UID ${cleanUid}.`);
     } catch (error) {
       setErrorMsg(
-        error instanceof Error && error.message.trim().length > 0
-          ? error.message
-          : 'Could not grant organiser access.'
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Could not grant organiser access.'
+        )
       );
     } finally {
       setIsSubmitting(false);
@@ -69,9 +71,10 @@ export function OrganiserAccessPanel({
       );
     } catch (error) {
       setErrorMsg(
-        error instanceof Error && error.message.trim().length > 0
-          ? error.message
-          : 'Could not update organiser status.'
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Could not update organiser status.'
+        )
       );
     } finally {
       setBusyUid(null);
@@ -96,9 +99,10 @@ export function OrganiserAccessPanel({
       );
     } catch (error) {
       setErrorMsg(
-        error instanceof Error && error.message.trim().length > 0
-          ? error.message
-          : 'Could not grant organiser access.'
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Could not grant organiser access.'
+        )
       );
     } finally {
       setIsSubmitting(false);

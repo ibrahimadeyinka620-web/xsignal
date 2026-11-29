@@ -26,6 +26,7 @@ import {
   sendOptionalEmailVerification,
   syncAuthDisplayName,
 } from '../services/firebase/auth';
+import { formatFirestoreQueryErrorMessage } from '../services/firebase/opportunities';
 import {
   updatePrivateProfile,
   updatePublicUserAccount,
@@ -170,9 +171,10 @@ export function ProfilePage() {
       setSaveSuccess('Your profile and preferences have been saved.');
     } catch (error) {
       setSaveError(
-        error instanceof Error && error.message.trim().length > 0
-          ? error.message
-          : 'Could not save your profile changes. Please try again.'
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Could not save your profile changes. Please try again.'
+        )
       );
     } finally {
       setIsSaving(false);

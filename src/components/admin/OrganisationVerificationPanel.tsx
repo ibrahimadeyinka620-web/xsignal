@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Building2, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { setOrganisationVerificationStatus } from '../../services/firebase/admin';
+import { formatFirestoreQueryErrorMessage } from '../../services/firebase/opportunities';
 import { formatWatDateTime } from '../../services/firebase/opportunityValidation';
 import { OrganisationRecord } from '../../types/opportunity';
 
@@ -35,9 +36,10 @@ export function OrganisationVerificationPanel({
       );
     } catch (error) {
       setErrorMsg(
-        error instanceof Error && error.message.trim().length > 0
-          ? error.message
-          : 'Could not update organisation verification status.'
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Could not update organisation verification status.'
+        )
       );
     } finally {
       setBusyId(null);

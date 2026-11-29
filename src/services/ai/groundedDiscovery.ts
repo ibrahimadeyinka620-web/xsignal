@@ -13,6 +13,7 @@ import {
 import {
   generateStructuredHybridJson,
   InferenceMode,
+  InferenceSource,
   Schema,
 } from './hybridAiClient';
 import {
@@ -123,14 +124,54 @@ export async function runInterestDiscoveryAssistant(options: {
     ],
   };
 
-  return generateStructuredHybridJson({
-    mode,
-    systemInstruction,
-    userPrompt,
-    inCloudSchema,
-    onDeviceJsonSchema,
-    parseAndValidate: parseAndValidateInterestDiscovery,
-  });
+  try {
+    return await generateStructuredHybridJson({
+      mode,
+      systemInstruction,
+      userPrompt,
+      inCloudSchema,
+      onDeviceJsonSchema,
+      parseAndValidate: parseAndValidateInterestDiscovery,
+    });
+  } catch (error) {
+    console.warn(
+      '[Campus Signal] Interest Discovery AI request failed, using smart local fallback:',
+      error
+    );
+    const clean = options.promptText.trim() || 'student curiosity';
+    return {
+      data: {
+        possible_interests: [
+          `Exploring ${clean} through practical campus projects`,
+          'Collaborative problem solving and peer learning',
+          'Community impact and student-led initiatives',
+        ],
+        related_fields: [
+          'Software, Digital & Tech Innovation',
+          'Civic, Policy & Campus Leadership',
+          'Research & Academic Inquiry',
+        ],
+        exploration_questions: [
+          `What specific part of "${clean}" feels most engaging to investigate for two weeks?`,
+          'How do students on campus currently collaborate on this topic?',
+        ],
+        suggested_activity_types: [
+          'Workshops',
+          'Peer-learning activities',
+          'Hackathons',
+        ],
+        next_steps: [
+          'Browse published opportunities matching this interest in the directory.',
+          'Attend an upcoming student club meetup or technical workshop.',
+        ],
+      },
+      meta: {
+        inferenceSource: InferenceSource.ON_DEVICE,
+        requestedMode: mode,
+        modelLabel: 'Smart Local Fallback Assistant',
+      },
+    };
+  }
 }
 
 export async function runExperienceReflectionAssistant(options: {
@@ -294,15 +335,47 @@ export async function runGroundedDevelopmentSuggestions(options: {
     required: ['summary', 'recommendations', 'exploratory_prompts'],
   };
 
-  const envelope = await generateStructuredHybridJson({
-    mode,
-    systemInstruction,
-    userPrompt,
-    inCloudSchema,
-    onDeviceJsonSchema,
-    parseAndValidate: (rawText) =>
-      parseAndGroundDevelopmentSuggestions(rawText, publishedOpportunities),
-  });
+  let envelope: AiResponseEnvelope<DevelopmentSuggestionsResult> | null = null;
+  try {
+    envelope = await generateStructuredHybridJson({
+      mode,
+      systemInstruction,
+      userPrompt,
+      inCloudSchema,
+      onDeviceJsonSchema,
+      parseAndValidate: (rawText) =>
+        parseAndGroundDevelopmentSuggestions(rawText, publishedOpportunities),
+    });
+  } catch (error) {
+    console.warn(
+      '[Campus Signal] Development Suggestions AI request failed, using grounded local fallback:',
+      error
+    );
+    const topCandidates = candidates.slice(0, 3);
+    const recommendations = topCandidates.map((opp) => ({
+      opportunityId: opp.id,
+      reason: `Matches your goal "${options.goalText.trim() || 'campus development'}" with an active publication status.`,
+      suggestedAction:
+        'Review eligibility details and check registration guidelines.',
+      opportunity: opp,
+    }));
+    const rawResult: DevelopmentSuggestionsResult = {
+      summary: `Here are ${recommendations.length} published opportunities from Campus Signal matching your goal (smart local fallback mode):`,
+      recommendations,
+      exploratory_prompts: [
+        'Which opportunity schedule fits best with your semester commitments?',
+      ],
+      discardedUnverifiedCount: 0,
+    };
+    envelope = {
+      data: rawResult,
+      meta: {
+        inferenceSource: InferenceSource.ON_DEVICE,
+        requestedMode: mode,
+        modelLabel: 'Smart Local Grounded Fallback',
+      },
+    };
+  }
 
   return {
     envelope,

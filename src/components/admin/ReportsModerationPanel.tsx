@@ -18,6 +18,7 @@ import {
   REPORT_RESOLUTION_MAX_LENGTH,
   validateReportResolutionInput,
 } from '../../services/firebase/notificationAndReportValidation';
+import { formatFirestoreQueryErrorMessage } from '../../services/firebase/opportunities';
 import { formatWatDateTime } from '../../services/firebase/opportunityValidation';
 import { ContentReportRecord, ReportStatus } from '../../types/notification';
 
@@ -75,10 +76,10 @@ export function ReportsModerationPanel({
     } catch (error) {
       setErrorById((prev) => ({
         ...prev,
-        [report.id]:
-          error instanceof Error && error.message.trim().length > 0
-            ? error.message
-            : 'Could not update report status.',
+        [report.id]: formatFirestoreQueryErrorMessage(
+          error,
+          'Could not update report status.'
+        ),
       }));
     } finally {
       setBusyId(null);
@@ -119,10 +120,10 @@ export function ReportsModerationPanel({
     } catch (error) {
       setErrorById((prev) => ({
         ...prev,
-        [report.id]:
-          error instanceof Error && error.message.trim().length > 0
-            ? error.message
-            : 'Could not archive target opportunity.',
+        [report.id]: formatFirestoreQueryErrorMessage(
+          error,
+          'Could not archive target opportunity.'
+        ),
       }));
     } finally {
       setBusyId(null);
@@ -141,10 +142,10 @@ export function ReportsModerationPanel({
     } catch (error) {
       setErrorById((prev) => ({
         ...prev,
-        [report.id]:
-          error instanceof Error && error.message.trim().length > 0
-            ? error.message
-            : 'Could not delete report.',
+        [report.id]: formatFirestoreQueryErrorMessage(
+          error,
+          'Could not delete report.'
+        ),
       }));
     } finally {
       setBusyId(null);

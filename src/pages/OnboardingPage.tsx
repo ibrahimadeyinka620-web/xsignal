@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useFirebase } from '../app/FirebaseProvider';
 import { InterestSelector } from '../components/account/InterestSelector';
 import { ROUTES } from '../config/navigation';
+import { formatFirestoreQueryErrorMessage } from '../services/firebase/opportunities';
 import { updatePublicUserAccount } from '../services/firebase/studentProfile';
 
 export function OnboardingPage() {
@@ -40,9 +41,10 @@ export function OnboardingPage() {
       navigate(ROUTES.WORKSPACE, { replace: true });
     } catch (error) {
       setSaveError(
-        error instanceof Error && error.message.trim().length > 0
-          ? error.message
-          : 'Could not save your selected interests. You can try again or skip for now.'
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Could not save your selected interests. You can try again or skip for now.'
+        )
       );
     } finally {
       setIsSaving(false);

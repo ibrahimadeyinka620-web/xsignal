@@ -24,6 +24,7 @@ import {
   FirestoreConnectionStatus,
   testConnection,
 } from '../services/firebase/firestore';
+import { formatFirestoreQueryErrorMessage } from '../services/firebase/opportunities';
 import {
   ensureStudentProfileExists,
   getStudentProfileBundle,
@@ -102,10 +103,10 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       setNeedsProfileRecovery(!bundle.userAccount || !bundle.privateProfile);
     } catch (error) {
       if (activeUidRef.current !== targetUid) return;
-      const message =
-        error instanceof Error && error.message.trim().length > 0
-          ? error.message
-          : 'Could not load your Campus Signal profile right now.';
+      const message = formatFirestoreQueryErrorMessage(
+        error,
+        'Could not load your Campus Signal profile right now.'
+      );
       setProfileError(message);
       setRoleStatus(createDefaultRoleStatus('error', message));
       setNeedsProfileRecovery(true);
@@ -151,10 +152,10 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       return !incomplete;
     } catch (error) {
       if (activeUidRef.current !== targetUid) return false;
-      const message =
-        error instanceof Error && error.message.trim().length > 0
-          ? error.message
-          : 'Could not finish saving your profile. Please retry.';
+      const message = formatFirestoreQueryErrorMessage(
+        error,
+        'Could not finish saving your profile. Please retry.'
+      );
       setProfileError(message);
       setRoleStatus(createDefaultRoleStatus('error', message));
       setNeedsProfileRecovery(true);

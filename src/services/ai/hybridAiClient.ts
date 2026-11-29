@@ -18,6 +18,7 @@ import {
 import { firebaseApp } from '../firebase/app';
 
 export const HYBRID_CLOUD_MODEL_NAME = 'gemini-4-hydrogen';
+
 interface BrowserLanguageModelGlobal {
   availability?: (
     options?: LanguageModelCreateOptions
@@ -141,6 +142,17 @@ export function formatHybridAiErrorMessage(
         detailLower.includes('permission_denied')
       ) {
         return 'Cloud AI request was denied (403). Verify Firebase AI Logic is enabled in Firebase Console and this site domain is allowed by your API key and reCAPTCHA settings.';
+      }
+      if (
+        detailLower.includes('[404') ||
+        detailLower.includes('not found') ||
+        detailLower.includes('genai config')
+      ) {
+        const serverReason = detail
+          .replace(/^Error fetching from [^:]+:\s*(\[\d{3}[^\]]*\]\s*)?/i, '')
+          .trim();
+        const reasonSuffix = serverReason ? ` (${serverReason})` : '';
+        return `Firebase AI Logic returned 404 Not Found${reasonSuffix}. Open Firebase Console → AI Logic, complete "Get started" for the Gemini Developer API provider, and confirm the active model ID.`;
       }
       const compactStatusMatch = detail.match(/\[(\d{3}[^\]]*)\]/);
       const statusHint = compactStatusMatch ? ` (${compactStatusMatch[1].trim()})` : '';

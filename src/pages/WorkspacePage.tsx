@@ -6,7 +6,7 @@ import {
   Settings,
   Sparkles,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useFirebase } from '../app/FirebaseProvider';
 import { ExperienceSubmissionsSection } from '../components/workspace/ExperienceSubmissionsSection';
 import { NotificationsSection } from '../components/workspace/NotificationsSection';
@@ -56,6 +56,7 @@ import {
 export function WorkspacePage() {
   const { currentUser, userAccount, privateProfile, roleStatus, isProfileLoading } =
     useFirebase();
+  const location = useLocation();
 
   const [savedItems, setSavedItems] = useState<SavedOpportunityRecord[]>([]);
   const [interestedItems, setInterestedItems] = useState<
@@ -126,6 +127,14 @@ export function WorkspacePage() {
   useEffect(() => {
     void loadWorkspaceData();
   }, [loadWorkspaceData]);
+
+  useEffect(() => {
+    if (!isWorkspaceLoading && location.hash === '#notifications') {
+      document.getElementById('notifications')?.scrollIntoView({
+        behavior: 'smooth',
+      });
+    }
+  }, [isWorkspaceLoading, location.hash]);
 
   const handleRemoveSaved = async (opportunityId: string) => {
     if (!currentUser) return;

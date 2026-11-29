@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { InferenceSource } from 'firebase/ai';
 import {
   AlertCircle,
@@ -47,6 +47,15 @@ export function ReflectionAssistant({
     useState(false);
   const [envelope, setEnvelope] =
     useState<AiResponseEnvelope<ExperienceReflectionResult> | null>(null);
+
+  useEffect(() => {
+    if (initialTitle.trim().length > 0) {
+      setActivityTitle(initialTitle);
+    }
+    if (initialText.trim().length > 0) {
+      setReflectionText(initialText);
+    }
+  }, [initialTitle, initialText]);
 
   const canRunLocallyNow = deviceStatus === 'available';
   const mayNeedCloudFallback =

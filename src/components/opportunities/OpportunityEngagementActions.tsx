@@ -7,7 +7,7 @@ import {
   Lock,
   Sparkles,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useFirebase } from '../../app/FirebaseProvider';
 import { ROUTES } from '../../config/navigation';
 import { formatFirestoreQueryErrorMessage } from '../../services/firebase/opportunities';
@@ -33,6 +33,7 @@ export function OpportunityEngagementActions({
   opportunity,
 }: OpportunityEngagementActionsProps) {
   const { isAuthReady, currentUser } = useFirebase();
+  const location = useLocation();
 
   const [isLoading, setIsLoading] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
@@ -111,6 +112,7 @@ export function OpportunityEngagementActions({
           </div>
           <Link
             to={ROUTES.AUTH}
+            state={{ from: `${location.pathname}${location.search}` }}
             className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-md bg-[#162A4C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1E3A68] transition-colors duration-150 whitespace-nowrap"
           >
             Sign in to track

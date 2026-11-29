@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Flag, X } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useFirebase } from '../../app/FirebaseProvider';
 import { ROUTES } from '../../config/navigation';
 import {
@@ -8,6 +8,7 @@ import {
   REPORT_REASON_MIN_LENGTH,
   validateReportInput,
 } from '../../services/firebase/notificationAndReportValidation';
+import { formatFirestoreQueryErrorMessage } from '../../services/firebase/opportunities';
 import { submitContentReport } from '../../services/firebase/reports';
 import { ReportTargetType } from '../../types/notification';
 
@@ -25,6 +26,7 @@ export function ReportContentDialog({
   buttonLabel = 'Report listing',
 }: ReportContentDialogProps) {
   const { currentUser } = useFirebase();
+  const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -95,9 +97,10 @@ export function ReportContentDialog({
       triggerRef.current?.focus();
     } catch (error) {
       setErrorMessage(
-        error instanceof Error && error.message.trim().length > 0
-          ? error.message
-          : 'Could not submit your report right now.'
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Could not submit your report right now.'
+        )
       );
     } finally {
       setIsSubmitting(false);
@@ -110,7 +113,11 @@ export function ReportContentDialog({
         <Flag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>
           Notice misleading details or a broken link?{' '}
-          <Link to={ROUTES.AUTH} className="font-semibold text-[#162A4C] underline">
+          <Link
+            to={ROUTES.AUTH}
+            state={{ from: `${location.pathname}${location.search}` }}
+            className="font-semibold text-[#162A4C] underline"
+          >
             Sign in
           </Link>{' '}
           to report this item.

@@ -8,6 +8,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { STARTING_FIELDS } from '../../config/fields';
+import { formatFirestoreQueryErrorMessage } from '../../services/firebase/opportunities';
 import {
   formatWatDateTime,
   getCategoryTitle,
@@ -65,6 +66,7 @@ export function ExperienceSubmissionsSection({
   const [editError, setEditError] = useState<string | null>(null);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -86,9 +88,10 @@ export function ExperienceSubmissionsSection({
       setShowCreateForm(false);
     } catch (error) {
       setFormError(
-        error instanceof Error
-          ? error.message
-          : 'Could not submit your experience right now.'
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Could not submit your experience right now.'
+        )
       );
     } finally {
       setIsCreating(false);
@@ -126,9 +129,10 @@ export function ExperienceSubmissionsSection({
       setEditingId(null);
     } catch (error) {
       setEditError(
-        error instanceof Error
-          ? error.message
-          : 'Could not update experience submission.'
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Could not update experience submission.'
+        )
       );
     } finally {
       setIsSavingEdit(false);
@@ -137,8 +141,16 @@ export function ExperienceSubmissionsSection({
 
   const handleDelete = async (experienceId: string) => {
     setDeletingId(experienceId);
+    setActionError(null);
     try {
       await onDeleteSubmission(experienceId);
+    } catch (error) {
+      setActionError(
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Could not withdraw experience submission.'
+        )
+      );
     } finally {
       setDeletingId(null);
     }
@@ -282,6 +294,12 @@ export function ExperienceSubmissionsSection({
             </span>
           </button>
         </form>
+      )}
+
+      {actionError && (
+        <p role="alert" className="mt-4 text-xs font-medium text-[#B45309]">
+          {actionError}
+        </p>
       )}
 
       {submissions.length === 0 ? (

@@ -14,6 +14,7 @@ import {
 import { getOpportunityDetailPath } from '../../config/navigation';
 import {
   deleteOrganiserOpportunity,
+  formatFirestoreQueryErrorMessage,
   updateOpportunityLifecycleStatus,
 } from '../../services/firebase/opportunities';
 import {
@@ -67,9 +68,10 @@ export function OrganiserListingsPanel({
       await onChanged(`${verb}: "${opportunity.title}".`);
     } catch (error) {
       setActionError(
-        error instanceof Error
-          ? error.message
-          : 'Could not update listing visibility.'
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Could not update listing visibility.'
+        )
       );
     } finally {
       setBusyId(null);
@@ -85,9 +87,10 @@ export function OrganiserListingsPanel({
       await onChanged(`Deleted "${opportunity.title}".`);
     } catch (error) {
       setActionError(
-        error instanceof Error
-          ? error.message
-          : 'Could not delete this listing.'
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Could not delete this listing.'
+        )
       );
     } finally {
       setBusyId(null);

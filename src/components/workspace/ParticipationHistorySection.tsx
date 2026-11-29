@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CheckCircle2, Edit3, Plus, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getOpportunityDetailPath, ROUTES } from '../../config/navigation';
+import { formatFirestoreQueryErrorMessage } from '../../services/firebase/opportunities';
 import { formatWatDateTime } from '../../services/firebase/opportunityValidation';
 import {
   PARTICIPATION_NOTES_MAX_LENGTH,
@@ -45,6 +46,7 @@ export function ParticipationHistorySection({
   const [editError, setEditError] = useState<string | null>(null);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -73,9 +75,10 @@ export function ParticipationHistorySection({
       setShowAddForm(false);
     } catch (error) {
       setFormError(
-        error instanceof Error
-          ? error.message
-          : 'Could not save self-reported completion record.'
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Could not save self-reported completion record.'
+        )
       );
     } finally {
       setIsSavingNew(false);
@@ -112,9 +115,10 @@ export function ParticipationHistorySection({
       setEditingId(null);
     } catch (error) {
       setEditError(
-        error instanceof Error
-          ? error.message
-          : 'Could not update participation record.'
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Could not update participation record.'
+        )
       );
     } finally {
       setIsSavingEdit(false);
@@ -123,8 +127,16 @@ export function ParticipationHistorySection({
 
   const handleDelete = async (recordId: string) => {
     setDeletingId(recordId);
+    setActionError(null);
     try {
       await onDeleteRecord(recordId);
+    } catch (error) {
+      setActionError(
+        formatFirestoreQueryErrorMessage(
+          error,
+          'Could not delete participation record.'
+        )
+      );
     } finally {
       setDeletingId(null);
     }
@@ -253,6 +265,12 @@ export function ParticipationHistorySection({
             </button>
           </div>
         </form>
+      )}
+
+      {actionError && (
+        <p role="alert" className="mt-4 text-xs font-medium text-[#B45309]">
+          {actionError}
+        </p>
       )}
 
       {records.length === 0 ? (

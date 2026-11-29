@@ -54,11 +54,13 @@ export function formatFirestoreQueryErrorMessage(
 ): string {
   const rawMessage = error instanceof Error ? error.message : String(error);
   let detailMessage = rawMessage;
+  let isStructuredFirestoreError = false;
 
   try {
     const parsed = JSON.parse(rawMessage) as { error?: string };
     if (typeof parsed.error === 'string' && parsed.error.trim().length > 0) {
       detailMessage = parsed.error;
+      isStructuredFirestoreError = true;
     }
   } catch {
     // rawMessage is already plain text
@@ -69,10 +71,20 @@ export function formatFirestoreQueryErrorMessage(
     return 'This Firestore query requires a composite index from firestore.indexes.json that is not yet active on the database.';
   }
   if (lower.includes('permission-denied') || lower.includes('insufficient permissions')) {
-    return 'Access to these opportunity records was denied by Firestore security rules.';
+    return 'Access to these records was denied by Firestore security rules.';
   }
   if (lower.includes('offline') || lower.includes('unavailable')) {
     return 'Unable to reach Cloud Firestore right now. Check your connection and try again.';
+  }
+  if (lower.includes('quota exceeded')) {
+    return 'Firestore daily free-tier quota was exceeded. Please try again later.';
+  }
+  if (
+    !isStructuredFirestoreError &&
+    rawMessage.trim().length > 0 &&
+    !rawMessage.toLowerCase().includes('firebaseerror')
+  ) {
+    return rawMessage.trim();
   }
   return fallbackMessage;
 }

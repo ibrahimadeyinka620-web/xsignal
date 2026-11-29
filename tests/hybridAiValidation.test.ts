@@ -278,7 +278,7 @@ describe('Campus Signal Milestone 6 Hybrid AI Privacy, Schema & Grounding Rules'
 
     const browserFetchErr = new AIError(
       AIErrorCode.ERROR,
-      'Error fetching from https://firebasevertexai.googleapis.com/v1beta/projects/campus-signal-c0d53/models/gemini-2.5-flash:generateContent: Failed to fetch'
+      'Error fetching from https://firebasevertexai.googleapis.com/v1beta/projects/campus-signal-c0d53/models/gemini-4-hydrogen:generateContent: Failed to fetch'
     );
     const fetchMsg = formatHybridAiErrorMessage(
       browserFetchErr,
@@ -286,5 +286,17 @@ describe('Campus Signal Milestone 6 Hybrid AI Privacy, Schema & Grounding Rules'
     );
     assert.match(fetchMsg, /network fetch failed/i);
     assert.match(fetchMsg, /reCAPTCHA/i);
+
+    const notFoundErr = new AIError(
+      AIErrorCode.FETCH_ERROR,
+      'Error fetching from https://firebasevertexai.googleapis.com/v1beta/projects/campus-signal-c0d53/models/gemini-2.5-flash:generateContent: [404 ] Firebase AI Logic genai config not found'
+    );
+    const notFoundMsg = formatHybridAiErrorMessage(
+      notFoundErr,
+      InferenceMode.PREFER_ON_DEVICE
+    );
+    assert.match(notFoundMsg, /404 Not Found/i);
+    assert.match(notFoundMsg, /AI Logic/i);
+    assert.match(notFoundMsg, /genai config not found/i);
   });
 });

@@ -44,6 +44,21 @@ export function DiscoverPage() {
   }, [refreshAvailability]);
 
   useEffect(() => {
+    if (
+      locationState?.prefillReflectionTitle ||
+      locationState?.prefillReflectionText
+    ) {
+      document.getElementById('reflection-assistant-heading')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    }
+  }, [
+    locationState?.prefillReflectionTitle,
+    locationState?.prefillReflectionText,
+  ]);
+
+  useEffect(() => {
     if (!currentUser) {
       setSavedReflections([]);
       return;

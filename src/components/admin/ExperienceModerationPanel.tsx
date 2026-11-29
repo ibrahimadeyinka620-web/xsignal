@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CheckCircle2, FileText, RotateCcw, XCircle } from 'lucide-react';
 import { moderateExperienceSubmission } from '../../services/firebase/admin';
+import { formatFirestoreQueryErrorMessage } from '../../services/firebase/opportunities';
 import {
   EXPERIENCE_REVIEW_NOTE_MAX_LENGTH,
   validateAdminExperienceDecision,
@@ -77,10 +78,10 @@ export function ExperienceModerationPanel({
     } catch (error) {
       setErrorById((prev) => ({
         ...prev,
-        [exp.id]:
-          error instanceof Error && error.message.trim().length > 0
-            ? error.message
-            : 'Could not update experience status.',
+        [exp.id]: formatFirestoreQueryErrorMessage(
+          error,
+          'Could not update experience status.'
+        ),
       }));
     } finally {
       setBusyId(null);
